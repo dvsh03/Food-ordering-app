@@ -21,6 +21,13 @@ backend/apps/mobile/.env
 # Local git backup
 .git-backup/
 
+# Planning docs (keep local only)
+EXECUTION_PLAN.md
+PRD.md
+PRD.pdf
+TRD.md
+TRD.pdf
+
 # Logs & OS
 *.log
 npm-debug.log*
