@@ -14,9 +14,12 @@ build/
 .env
 .env.local
 .env.*.local
-apps/api/.env
-apps/web/.env.local
-apps/mobile/.env
+backend/apps/api/.env
+backend/apps/web/.env.local
+backend/apps/mobile/.env
+
+# Local git backup
+.git-backup/
 
 # Logs & OS
 *.log
