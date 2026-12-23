@@ -1,0 +1,872 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS (Aligned with @food-platform/shared)
+// ==========================================
+
+enum Role {
+  OWNER
+  MANAGER
+  WAITER_CASHIER
+  KITCHEN
+  RIDER
+  REGIONAL_MANAGER
+  HQ_SPECIALIST
+}
+
+enum DeviceType {
+  COUNTER_TABLET
+  KDS_SCREEN
+}
+
+enum DietaryType {
+  VEG
+  NON_VEG
+  EGG
+  VEGAN
+  JAIN
+}
+
+enum StockMode {
+  MANUAL_TOGGLE
+  COUNTABLE
+}
+
+enum ModifierGroupType {
+  VARIANT_SIZE
+  ADD_ON
+}
+
+enum TableSessionStatus {
+  PENDING_OPEN
+  OPEN
+  PAYMENT_IN_PROGRESS
+  PAID_CLOSED
+  REJECTED_CLOSED
+  WRITE_OFF_CLOSED
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum OrderStatus {
+  AWAITING_PAYMENT
+  AWAITING_COUNTER_PAYMENT
+  WAITING_CONFIRMATION
+  SENT_TO_KITCHEN
+  COOKING
+  READY
+  SERVED_OR_PICKED_UP
+  CANCELLED
+  REJECTED
+}
+
+enum OrderItemKitchenStatus {
+  QUEUED
+  COOKING
+  READY
+  SERVED
+  VOIDED
+}
+
+enum CancelRequestStatus {
+  NONE
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+enum ServiceRequestType {
+  CALL_WAITER
+  WATER_CUTLERY
+  BRING_BILL
+}
+
+enum ServiceRequestStatus {
+  PENDING
+  ATTENDED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI_ONLINE
+  CARD_ONLINE
+  CARD_POS_MACHINE
+  UPI_COUNTER_QR
+}
+
+enum PaymentStatus {
+  PENDING
+  CAPTURED
+  FAILED
+}
+
+enum DiscountType {
+  NONE
+  FLAT
+  PERCENT
+}
+
+enum RefundMethod {
+  CASH
+  GATEWAY_REVERSAL
+}
+
+enum InvoiceDocType {
+  INVOICE
+  CREDIT_NOTE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  ON_LEAVE
+  MISSED_CLOCK_OUT
+}
+
+enum CashDrawerShiftStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashDrawerMovementType {
+  PAY_IN
+  PETTY_CASH_PAY_OUT
+}
+
+enum AuditActorType {
+  STAFF
+  GUEST
+  SYSTEM
+}
+
+enum AuditEntityType {
+  ORDER
+  ORDER_ITEM
+  TABLE_SESSION
+  INVOICE
+  STAFF
+  MENU_ITEM
+}
+
+enum AuditActionType {
+  ORDER_CANCEL
+  POST_KOT_VOID
+  DISCOUNT_APPLIED
+  REFUND_ISSUED
+  TABLE_WRITE_OFF
+  PIN_OVERRIDE
+}
+
+enum AuditReasonCode {
+  SPILLED
+  QUALITY_ISSUE
+  WRONG_ENTRY
+  CUSTOMER_LEFT
+  VIP_STAFF_DISCOUNT
+  OUT_OF_STOCK
+  OTHER
+}
+
+// ==========================================
+// 1. RESTAURANT, HOURS, TAXES & DEVICES
+// ==========================================
+
+model Restaurant {
+  id                           String   @id @default(cuid())
+  slug                         String   @unique
+  name                         String
+  restaurant_type              String   @default("Casual Dining")
+  country_code                 String   @default("IN")
+  state                        String   @default("")
+  city                         String   @default("")
+  address                      String   @default("")
+  postal_code                  String   @default("")
+  phone                        String   @default("")
+  logo_url                     String?
+  brand_color_hex              String   @default("#EA580C")
+  currency_code                String   @default("INR")
+  timezone                     String   @default("Asia/Kolkata")
+  fy_start_day                 Int      @default(1)
+  fy_start_month               Int      @default(4)
+  tax_inclusive_pricing        Boolean  @default(false)
+  gst_number                   String?
+  fssai_number                 String?
+  extra_registrations_json     Json?
+  is_paused                    Boolean  @default(false)
+  pause_message                String?
+  pause_until                  DateTime? @db.Timestamptz(6)
+  auto_approve_followup_rounds Boolean  @default(true)
+  max_unpaid_tab_minor         Int      @default(500000)
+  onboarding_completed         Boolean  @default(false)
+  created_at                   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime @updatedAt @db.Timestamptz(6)
+
+  operating_hours    OperatingHour[]
+  tax_slabs          TaxSlab[]
+  registered_devices RegisteredDevice[]
+  staff_users        StaffUser[]
+  menu_groups        MenuGroup[]
+  menu_categories    MenuCategory[]
+  menu_items         MenuItem[]
+  modifier_groups    ModifierGroup[]
+  floor_zones        FloorZone[]
+  tables             RestaurantTable[]
+  table_sessions     TableSession[]
+  orders             Order[]
+  blocked_devices    BlockedDevice[]
+  invoice_sequences  InvoiceSequence[]
+  invoices           Invoice[]
+  payments           Payment[]
+  credit_notes       CreditNote[]
+  cash_drawer_shifts CashDrawerShift[]
+  audit_logs         AuditLog[]
+  meal_ratings       MealRating[]
+
+  @@map("restaurants")
+}
+
+model OperatingHour {
+  id                 String     @id @default(cuid())
+  restaurant_id      String
+  day_of_week        Int
+  open_time_minutes  Int
+  close_time_minutes Int
+  is_closed          Boolean    @default(false)
+  restaurant         Restaurant @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+
+  @@index([restaurant_id, day_of_week])
+  @@map("operating_hours")
+}
+
+model TaxSlab {
+  id             String         @id @default(cuid())
+  restaurant_id  String
+  name           String
+  total_rate_bps Int
+  is_default     Boolean        @default(false)
+  is_active      Boolean        @default(true)
+  restaurant     Restaurant     @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  components     TaxComponent[]
+  categories     MenuCategory[]
+
+  @@index([restaurant_id])
+  @@map("tax_slabs")
+}
+
+model TaxComponent {
+  id             String  @id @default(cuid())
+  tax_slab_id    String
+  component_name String
+  rate_bps       Int
+  tax_slab       TaxSlab @relation(fields: [tax_slab_id], references: [id], onDelete: Cascade)
+
+  @@index([tax_slab_id])
+  @@map("tax_components")
+}
+
+model RegisteredDevice {
+  id                 String          @id @default(cuid())
+  restaurant_id      String
+  device_name        String
+  device_type        DeviceType
+  device_secret_hash String
+  is_active          Boolean         @default(true)
+  last_seen_at       DateTime?       @db.Timestamptz(6)
+  created_at         DateTime        @default(now()) @db.Timestamptz(6)
+  restaurant         Restaurant      @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  attendance_logs    AttendanceLog[]
+
+  @@index([restaurant_id])
+  @@map("registered_devices")
+}
+
+// ==========================================
+// 2. STAFF, ROLES & ATTENDANCE
+// ==========================================
+
+model StaffUser {
+  id                   String     @id @default(cuid())
+  restaurant_id        String
+  full_name            String
+  email                String?    @unique
+  password_hash        String?
+  pin_hash             String
+  role                 Role
+  assigned_station_ids Json?
+  assigned_floor_ids   Json?
+  is_active            Boolean    @default(true)
+  created_at           DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime   @updatedAt @db.Timestamptz(6)
+  restaurant           Restaurant @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+
+  shifts                       StaffShift[]
+  attendance_logs              AttendanceLog[]      @relation("StaffAttendance")
+  edited_attendance_logs       AttendanceLog[]      @relation("EditedByManager")
+  approved_sessions            TableSession[]       @relation("SessionApprovedBy")
+  attended_service_requests    ServiceRequest[]
+  entered_orders               Order[]              @relation("OrderEnteredByStaff")
+  approved_orders              Order[]              @relation("OrderApprovedByStaff")
+  cancel_resolved_orders       Order[]              @relation("OrderCancelResolvedByStaff")
+  voided_order_items           OrderItem[]
+  blocked_devices              BlockedDevice[]
+  issued_invoices              Invoice[]
+  recorded_payments            Payment[]
+  approved_credit_notes        CreditNote[]
+  opened_cash_drawer_shifts    CashDrawerShift[]    @relation("DrawerOpenedBy")
+  closed_cash_drawer_shifts    CashDrawerShift[]    @relation("DrawerClosedBy")
+  cash_drawer_movements        CashDrawerMovement[]
+  actor_audit_logs             AuditLog[]           @relation("AuditActorStaff")
+  approver_audit_logs          AuditLog[]           @relation("AuditApproverManager")
+
+  @@index([restaurant_id, is_active])
+  @@map("staff_users")
+}
+
+model StaffShift {
+  id                  String    @id @default(cuid())
+  staff_id            String
+  day_of_week         Int
+  shift_start_minutes Int
+  shift_end_minutes   Int
+  is_day_off          Boolean   @default(false)
+  staff               StaffUser @relation(fields: [staff_id], references: [id], onDelete: Cascade)
+
+  @@unique([staff_id, day_of_week])
+  @@map("staff_shifts")
+}
+
+model AttendanceLog {
+  id                   String           @id @default(cuid())
+  staff_id             String
+  registered_device_id String
+  business_date        DateTime         @db.Date
+  clock_in_at          DateTime         @db.Timestamptz(6)
+  clock_out_at         DateTime?        @db.Timestamptz(6)
+  checkin_photo_url    String?
+  status               AttendanceStatus
+  minutes_late         Int              @default(0)
+  edited_by_manager_id String?
+  edit_note            String?
+
+  staff             StaffUser        @relation("StaffAttendance", fields: [staff_id], references: [id], onDelete: Cascade)
+  registered_device RegisteredDevice @relation(fields: [registered_device_id], references: [id])
+  edited_by_manager StaffUser?       @relation("EditedByManager", fields: [edited_by_manager_id], references: [id])
+
+  @@unique([staff_id, business_date])
+  @@index([business_date])
+  @@map("attendance_logs")
+}
+
+// ==========================================
+// 3. MENU, MODIFIERS & LAYER 1 STOCK
+// ==========================================
+
+model MenuGroup {
+  id            String         @id @default(cuid())
+  restaurant_id String
+  name          String
+  sort_order    Int            @default(0)
+  is_active     Boolean        @default(true)
+  restaurant    Restaurant     @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  categories    MenuCategory[]
+  order_items   OrderItem[]
+
+  @@index([restaurant_id, sort_order])
+  @@map("menu_groups")
+}
+
+model MenuCategory {
+  id            String     @id @default(cuid())
+  restaurant_id String
+  group_id      String
+  tax_slab_id   String?
+  name          String
+  sort_order    Int        @default(0)
+  is_active     Boolean    @default(true)
+
+  restaurant Restaurant @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  group      MenuGroup  @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  tax_slab   TaxSlab?   @relation(fields: [tax_slab_id], references: [id])
+  items      MenuItem[]
+
+  @@index([restaurant_id, group_id, sort_order])
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id                     String      @id @default(cuid())
+  restaurant_id          String
+  category_id            String
+  item_code              String?
+  name                   String
+  description            String?
+  image_url              String?
+  base_price_minor       Int
+  dietary_type           DietaryType @default(VEG)
+  allergen_tags          String[]    @default([])
+  prep_time_minutes      Int         @default(15)
+  is_bestseller          Boolean     @default(false)
+  stock_mode             StockMode   @default(MANUAL_TOGGLE)
+  stock_count            Int?
+  is_in_stock            Boolean     @default(true)
+  is_active              Boolean     @default(true)
+  available_for_delivery Boolean     @default(true)
+  created_at             DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime    @updatedAt @db.Timestamptz(6)
+
+  restaurant      Restaurant              @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  category        MenuCategory            @relation(fields: [category_id], references: [id], onDelete: Cascade)
+  modifier_groups MenuItemModifierGroup[]
+  order_items     OrderItem[]
+
+  @@index([restaurant_id, category_id, is_active])
+  @@map("menu_items")
+}
+
+model ModifierGroup {
+  id            String                  @id @default(cuid())
+  restaurant_id String
+  name          String
+  group_type    ModifierGroupType
+  min_select    Int                     @default(0)
+  max_select    Int                     @default(1)
+  is_active     Boolean                 @default(true)
+  restaurant    Restaurant              @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  options       ModifierOption[]
+  menu_items    MenuItemModifierGroup[]
+
+  @@index([restaurant_id])
+  @@map("modifier_groups")
+}
+
+model ModifierOption {
+  id                    String              @id @default(cuid())
+  modifier_group_id     String
+  name                  String
+  price_delta_minor     Int                 @default(0)
+  is_in_stock           Boolean             @default(true)
+  sort_order            Int                 @default(0)
+  modifier_group        ModifierGroup       @relation(fields: [modifier_group_id], references: [id], onDelete: Cascade)
+  order_item_modifiers  OrderItemModifier[]
+
+  @@index([modifier_group_id, sort_order])
+  @@map("modifier_options")
+}
+
+model MenuItemModifierGroup {
+  menu_item_id      String
+  modifier_group_id String
+  sort_order        Int           @default(0)
+  menu_item         MenuItem      @relation(fields: [menu_item_id], references: [id], onDelete: Cascade)
+  modifier_group    ModifierGroup @relation(fields: [modifier_group_id], references: [id], onDelete: Cascade)
+
+  @@id([menu_item_id, modifier_group_id])
+  @@map("menu_item_modifier_groups")
+}
+
+// ==========================================
+// 4. FLOORS, TABLES & TABLE SESSIONS
+// ==========================================
+
+model FloorZone {
+  id            String            @id @default(cuid())
+  restaurant_id String
+  name          String
+  sort_order    Int               @default(0)
+  restaurant    Restaurant        @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  tables        RestaurantTable[]
+
+  @@index([restaurant_id, sort_order])
+  @@map("floor_zones")
+}
+
+model RestaurantTable {
+  id             String     @id @default(cuid())
+  restaurant_id  String
+  floor_zone_id  String
+  table_name     String
+  seat_capacity  Int        @default(4)
+  qr_token       String     @unique
+  is_active      Boolean    @default(true)
+  created_at     DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime   @updatedAt @db.Timestamptz(6)
+
+  restaurant       Restaurant          @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  floor_zone       FloorZone           @relation(fields: [floor_zone_id], references: [id], onDelete: Cascade)
+  primary_sessions TableSession[]
+  session_links    TableSessionTable[]
+  service_requests ServiceRequest[]
+
+  @@index([restaurant_id, floor_zone_id])
+  @@map("tables")
+}
+
+model TableSession {
+  id                     String             @id @default(cuid())
+  restaurant_id          String
+  primary_table_id       String
+  session_label          String?
+  status                 TableSessionStatus @default(PENDING_OPEN)
+  join_code_hash         String?
+  join_code_plain        String?
+  opened_by_device_token String?
+  opened_at              DateTime           @default(now()) @db.Timestamptz(6)
+  approved_by_staff_id   String?
+  closed_at              DateTime?          @db.Timestamptz(6)
+  subtotal_minor         Int                @default(0)
+  discount_minor         Int                @default(0)
+  discount_type          DiscountType       @default(NONE)
+  discount_reason        String?
+  tax_total_minor        Int                @default(0)
+  final_total_minor      Int                @default(0)
+  paid_total_minor       Int                @default(0)
+
+  restaurant        Restaurant                @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  primary_table     RestaurantTable           @relation(fields: [primary_table_id], references: [id])
+  approved_by_staff StaffUser?                @relation("SessionApprovedBy", fields: [approved_by_staff_id], references: [id])
+  participants      TableSessionParticipant[]
+  tables            TableSessionTable[]
+  orders            Order[]
+  service_requests  ServiceRequest[]
+  invoices          Invoice[]
+  payments          Payment[]
+
+  @@index([restaurant_id, status])
+  @@map("table_sessions")
+}
+
+model TableSessionParticipant {
+  id               String       @id @default(cuid())
+  table_session_id String
+  device_token     String
+  guest_name       String?
+  is_host          Boolean      @default(false)
+  joined_at        DateTime     @default(now()) @db.Timestamptz(6)
+  table_session    TableSession @relation(fields: [table_session_id], references: [id], onDelete: Cascade)
+
+  @@unique([table_session_id, device_token])
+  @@map("table_session_participants")
+}
+
+model TableSessionTable {
+  id               String          @id @default(cuid())
+  table_session_id String
+  table_id         String
+  table_session    TableSession    @relation(fields: [table_session_id], references: [id], onDelete: Cascade)
+  table            RestaurantTable @relation(fields: [table_id], references: [id], onDelete: Cascade)
+
+  @@unique([table_session_id, table_id])
+  @@index([table_id, table_session_id])
+  @@map("table_session_tables")
+}
+
+model ServiceRequest {
+  id                    String               @id @default(cuid())
+  table_session_id      String
+  table_id              String
+  request_type          ServiceRequestType
+  status                ServiceRequestStatus @default(PENDING)
+  requested_at          DateTime             @default(now()) @db.Timestamptz(6)
+  attended_by_staff_id  String?
+  attended_at           DateTime?            @db.Timestamptz(6)
+
+  table_session     TableSession    @relation(fields: [table_session_id], references: [id], onDelete: Cascade)
+  table             RestaurantTable @relation(fields: [table_id], references: [id], onDelete: Cascade)
+  attended_by_staff StaffUser?      @relation(fields: [attended_by_staff_id], references: [id])
+
+  @@index([table_session_id, status])
+  @@map("service_requests")
+}
+
+// ==========================================
+// 5. ORDERS, SNAPSHOTS & ANTI-PRANK GUARD
+// ==========================================
+
+model Order {
+  id                          String              @id @default(cuid())
+  restaurant_id               String
+  business_date               DateTime            @db.Date
+  order_number                String
+  order_type                  OrderType
+  table_session_id            String?
+  round_number                Int?
+  pickup_token                String?
+  customer_name               String?
+  customer_phone              String?
+  placed_by_device_token      String?
+  entered_by_staff_id         String?
+  attempt_id                  String              @unique
+  status                      OrderStatus
+  subtotal_minor              Int                 @default(0)
+  tax_total_minor             Int                 @default(0)
+  grand_total_minor           Int                 @default(0)
+  undo_deadline_at            DateTime?           @db.Timestamptz(6)
+  expires_at                  DateTime?           @db.Timestamptz(6)
+  cancel_request_status       CancelRequestStatus @default(NONE)
+  cancel_request_reason       String?
+  cancel_requested_at         DateTime?           @db.Timestamptz(6)
+  cancel_resolved_by_staff_id String?
+  approved_by_staff_id        String?
+  cancel_reason               String?
+  cancelled_by_actor          String?
+  created_at                  DateTime            @default(now()) @db.Timestamptz(6)
+  sent_to_kitchen_at          DateTime?           @db.Timestamptz(6)
+  ready_at                    DateTime?           @db.Timestamptz(6)
+  completed_at                DateTime?           @db.Timestamptz(6)
+
+  // Stage 6 Home Delivery Nullable Hooks
+  customer_id         String?
+  delivery_address_id String?
+  delivery_fee_minor  Int?
+  packaging_fee_minor Int?
+  rider_id            String?
+
+  restaurant               Restaurant    @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  table_session            TableSession? @relation(fields: [table_session_id], references: [id])
+  entered_by_staff         StaffUser?    @relation("OrderEnteredByStaff", fields: [entered_by_staff_id], references: [id])
+  approved_by_staff        StaffUser?    @relation("OrderApprovedByStaff", fields: [approved_by_staff_id], references: [id])
+  cancel_resolved_by_staff StaffUser?    @relation("OrderCancelResolvedByStaff", fields: [cancel_resolved_by_staff_id], references: [id])
+  items                    OrderItem[]
+  invoices                 Invoice[]
+  payments                 Payment[]
+
+  @@index([restaurant_id, status, created_at])
+  @@index([restaurant_id, business_date, pickup_token])
+  @@index([table_session_id])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                       String                 @id @default(cuid())
+  order_id                 String
+  menu_item_id             String
+  menu_group_id            String
+  item_name_snapshot       String
+  unit_price_snapshot_minor Int
+  tax_rate_bps_snapshot    Int
+  tax_slab_name_snapshot   String
+  quantity                 Int
+  cooking_note             String?
+  kitchen_status           OrderItemKitchenStatus @default(QUEUED)
+  void_reason              String?
+  voided_by_staff_id       String?
+  line_total_minor         Int
+
+  order           Order               @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  menu_item       MenuItem            @relation(fields: [menu_item_id], references: [id])
+  menu_group      MenuGroup           @relation(fields: [menu_group_id], references: [id])
+  voided_by_staff StaffUser?          @relation(fields: [voided_by_staff_id], references: [id])
+  modifiers       OrderItemModifier[]
+
+  @@index([order_id])
+  @@index([menu_group_id, kitchen_status])
+  @@map("order_items")
+}
+
+model OrderItemModifier {
+  id                         String          @id @default(cuid())
+  order_item_id              String
+  modifier_option_id         String?
+  group_name_snapshot        String
+  option_name_snapshot       String
+  price_delta_snapshot_minor Int
+
+  order_item      OrderItem       @relation(fields: [order_item_id], references: [id], onDelete: Cascade)
+  modifier_option ModifierOption? @relation(fields: [modifier_option_id], references: [id])
+
+  @@index([order_item_id])
+  @@map("order_item_modifiers")
+}
+
+model BlockedDevice {
+  id                  String     @id @default(cuid())
+  restaurant_id       String
+  device_token        String
+  reason              String
+  blocked_by_staff_id String
+  blocked_until       DateTime   @db.Timestamptz(6)
+  created_at          DateTime   @default(now()) @db.Timestamptz(6)
+
+  restaurant       Restaurant @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  blocked_by_staff StaffUser  @relation(fields: [blocked_by_staff_id], references: [id])
+
+  @@index([restaurant_id, device_token, blocked_until])
+  @@map("blocked_devices")
+}
+
+// ==========================================
+// 6. BILLING, INVOICES, PAYMENTS, CASH DRAWER & AUDIT
+// ==========================================
+
+model InvoiceSequence {
+  restaurant_id String
+  fiscal_year   String
+  doc_type      InvoiceDocType
+  last_number   Int            @default(0)
+  restaurant    Restaurant     @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+
+  @@id([restaurant_id, fiscal_year, doc_type])
+  @@map("invoice_sequences")
+}
+
+model Invoice {
+  id                           String     @id @default(cuid())
+  restaurant_id                String
+  invoice_number               String
+  table_session_id             String?
+  takeaway_order_id            String?
+  subtotal_minor               Int
+  discount_minor               Int        @default(0)
+  tax_breakdown_json           Json
+  grand_total_minor            Int
+  customer_contact_for_receipt String?
+  issued_at                    DateTime   @default(now()) @db.Timestamptz(6)
+  issued_by_staff_id           String?
+
+  restaurant      Restaurant    @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  table_session   TableSession? @relation(fields: [table_session_id], references: [id])
+  takeaway_order  Order?        @relation(fields: [takeaway_order_id], references: [id])
+  issued_by_staff StaffUser?    @relation(fields: [issued_by_staff_id], references: [id])
+  payments        Payment[]
+  credit_notes    CreditNote[]
+  meal_rating     MealRating?
+
+  @@unique([restaurant_id, invoice_number])
+  @@index([restaurant_id, issued_at])
+  @@map("invoices")
+}
+
+model Payment {
+  id                  String        @id @default(cuid())
+  restaurant_id       String
+  invoice_id          String?
+  table_session_id    String?
+  takeaway_order_id   String?
+  method              PaymentMethod
+  amount_minor        Int
+  status              PaymentStatus @default(PENDING)
+  gateway_order_id    String?
+  gateway_payment_id  String?
+  recorded_by_staff_id String?
+  paid_at             DateTime?     @db.Timestamptz(6)
+  created_at          DateTime      @default(now()) @db.Timestamptz(6)
+
+  restaurant        Restaurant    @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  invoice           Invoice?      @relation(fields: [invoice_id], references: [id])
+  table_session     TableSession? @relation(fields: [table_session_id], references: [id])
+  takeaway_order    Order?        @relation(fields: [takeaway_order_id], references: [id])
+  recorded_by_staff StaffUser?    @relation(fields: [recorded_by_staff_id], references: [id])
+
+  @@index([restaurant_id, paid_at])
+  @@index([gateway_order_id])
+  @@map("payments")
+}
+
+model CreditNote {
+  id                     String       @id @default(cuid())
+  restaurant_id          String
+  credit_note_number     String
+  original_invoice_id    String
+  refund_amount_minor    Int
+  tax_reversed_minor     Int
+  refund_method          RefundMethod
+  reason                 String
+  approved_by_manager_id String
+  created_at             DateTime     @default(now()) @db.Timestamptz(6)
+
+  restaurant          Restaurant @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  original_invoice    Invoice    @relation(fields: [original_invoice_id], references: [id])
+  approved_by_manager StaffUser  @relation(fields: [approved_by_manager_id], references: [id])
+
+  @@unique([restaurant_id, credit_note_number])
+  @@index([restaurant_id, created_at])
+  @@map("credit_notes")
+}
+
+model CashDrawerShift {
+  id                        String                @id @default(cuid())
+  restaurant_id             String
+  opened_by_staff_id        String
+  opened_at                 DateTime              @default(now()) @db.Timestamptz(6)
+  opening_float_minor       Int
+  closed_by_staff_id        String?
+  closed_at                 DateTime?             @db.Timestamptz(6)
+  expected_cash_minor       Int?
+  actual_counted_cash_minor Int?
+  variance_minor            Int?
+  status                    CashDrawerShiftStatus @default(OPEN)
+
+  restaurant      Restaurant           @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  opened_by_staff StaffUser            @relation("DrawerOpenedBy", fields: [opened_by_staff_id], references: [id])
+  closed_by_staff StaffUser?           @relation("DrawerClosedBy", fields: [closed_by_staff_id], references: [id])
+  movements       CashDrawerMovement[]
+
+  @@index([restaurant_id, status])
+  @@map("cash_drawer_shifts")
+}
+
+model CashDrawerMovement {
+  id                   String                 @id @default(cuid())
+  shift_id             String
+  movement_type        CashDrawerMovementType
+  amount_minor         Int
+  reason               String
+  recorded_by_staff_id String
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+
+  shift             CashDrawerShift @relation(fields: [shift_id], references: [id], onDelete: Cascade)
+  recorded_by_staff StaffUser       @relation(fields: [recorded_by_staff_id], references: [id])
+
+  @@index([shift_id])
+  @@map("cash_drawer_movements")
+}
+
+model AuditLog {
+  id                    String          @id @default(cuid())
+  restaurant_id         String
+  actor_type            AuditActorType  @default(STAFF)
+  actor_staff_id        String?
+  approver_manager_id   String?
+  entity_type           AuditEntityType
+  entity_id             String
+  action_type           AuditActionType
+  reason_code           AuditReasonCode
+  reason_note           String?
+  monetary_impact_minor Int             @default(0)
+  metadata_json         Json?
+  created_at            DateTime        @default(now()) @db.Timestamptz(6)
+
+  restaurant       Restaurant @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  actor_staff      StaffUser? @relation("AuditActorStaff", fields: [actor_staff_id], references: [id])
+  approver_manager StaffUser? @relation("AuditApproverManager", fields: [approver_manager_id], references: [id])
+
+  @@index([restaurant_id, created_at])
+  @@map("audit_logs")
+}
+
+model MealRating {
+  id            String     @id @default(cuid())
+  restaurant_id String
+  invoice_id    String     @unique
+  stars         Int
+  comment       String?
+  created_at    DateTime   @default(now()) @db.Timestamptz(6)
+
+  restaurant Restaurant @relation(fields: [restaurant_id], references: [id], onDelete: Cascade)
+  invoice    Invoice    @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+
+  @@index([restaurant_id, created_at])
+  @@map("meal_ratings")
+}
