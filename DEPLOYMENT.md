@@ -18,7 +18,7 @@
 
 A Render blueprint is provided at `backend/render.yaml`:
 - **Root Directory:** `backend`
-- **Build Command:** `npm install && npm run build:shared && npm --workspace=apps/api run prisma:generate && npm --workspace=apps/api run build`
+- **Build Command:** `npm install --include=dev && npm run build:shared && npm --workspace=apps/api run prisma:generate && npm --workspace=apps/api run prisma:deploy && npm --workspace=apps/api run build`
 - **Start Command:** `npm --workspace=apps/api run start`
 - **Health Check Path:** `/api/v1/health` (returns `{ "ok": true, "db": "up" }`)
 - **Required Environment Variables:**
