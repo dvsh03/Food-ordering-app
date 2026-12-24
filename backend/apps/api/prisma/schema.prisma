@@ -301,8 +301,10 @@ model StaffUser {
   restaurant_id        String
   full_name            String
   email                String?    @unique
-  password_hash        String?
-  pin_hash             String
+  password_hash             String?
+  password_reset_token_hash String?
+  password_reset_expires_at DateTime? @db.Timestamptz(6)
+  pin_hash                  String
   role                 Role
   assigned_station_ids Json?
   assigned_floor_ids   Json?

@@ -2,15 +2,18 @@ import crypto from 'node:crypto';
 import {
   ApiErrorCode,
   type CreateStaffInput,
+  type ForgotPasswordInput,
   type ManagerVerifyPinInput,
   type OwnerLoginInput,
   type OwnerRegisterInput,
   type RegisterDeviceInput,
+  type ResetPasswordInput,
   Role as SharedRole,
   type StaffPinSwitchInput,
 } from '@food-platform/shared';
 import { InvoiceDocType, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import {
@@ -183,6 +186,115 @@ export async function loginOwnerOrManager(input: OwnerLoginInput) {
       email: staff.email,
       role: staff.role,
     },
+  };
+}
+
+export async function requestPasswordReset(input: ForgotPasswordInput) {
+  const genericResponse = {
+    ok: true,
+    message:
+      'If an account with that email exists, a password reset link has been sent (check server logs in local development).',
+  };
+
+  const staff = await prisma.staffUser.findUnique({
+    where: { email: input.email },
+  });
+
+  if (
+    !staff ||
+    !staff.is_active ||
+    !staff.password_hash ||
+    (staff.role !== Role.OWNER && staff.role !== Role.MANAGER)
+  ) {
+    return genericResponse;
+  }
+
+  const rawToken = crypto.randomBytes(24).toString('hex');
+  const tokenHash = crypto
+    .createHash('sha256')
+    .update(rawToken)
+    .digest('hex');
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+  await prisma.staffUser.update({
+    where: { id: staff.id },
+    data: {
+      password_reset_token_hash: tokenHash,
+      password_reset_expires_at: expiresAt,
+    },
+  });
+
+  const webOrigin =
+    env.CORS_ORIGIN.split(',')[0]?.trim().replace(/\/$/, '') ||
+    'http://localhost:3000';
+  const resetUrl = `${webOrigin}/admin/reset-password?token=${rawToken}`;
+
+  if (process.env.RESEND_API_KEY) {
+    const fromEmail =
+      process.env.EMAIL_FROM || 'DineFlow <no-reply@dineflow.app>';
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [staff.email],
+        subject: 'Reset your DineFlow Owner/Manager password',
+        html: `<p>Hi ${staff.full_name},</p><p>Click the link below to reset your password (expires in 15 minutes):</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
+      }),
+    }).catch(() => undefined);
+  }
+
+  if (env.NODE_ENV !== 'production') {
+    console.info(
+      `[Auth] Password reset link for ${staff.email} (valid 15m): ${resetUrl}`
+    );
+  }
+
+  return genericResponse;
+}
+
+export async function resetPasswordWithToken(input: ResetPasswordInput) {
+  const tokenHash = crypto
+    .createHash('sha256')
+    .update(input.token)
+    .digest('hex');
+
+  const staff = await prisma.staffUser.findFirst({
+    where: {
+      password_reset_token_hash: tokenHash,
+      password_reset_expires_at: { gt: new Date() },
+      is_active: true,
+    },
+  });
+
+  if (
+    !staff ||
+    (staff.role !== Role.OWNER && staff.role !== Role.MANAGER)
+  ) {
+    throw new AppError(
+      400,
+      ApiErrorCode.VALIDATION_ERROR,
+      'This password reset link or token is invalid or has expired.'
+    );
+  }
+
+  const passwordHash = await bcrypt.hash(input.new_password, 12);
+
+  await prisma.staffUser.update({
+    where: { id: staff.id },
+    data: {
+      password_hash: passwordHash,
+      password_reset_token_hash: null,
+      password_reset_expires_at: null,
+    },
+  });
+
+  return {
+    ok: true,
+    message: 'Your password has been updated. You can now sign in.',
   };
 }
 

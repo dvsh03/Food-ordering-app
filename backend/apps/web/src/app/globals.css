@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: #ea580c;
+  --brand-primary-hover: #c2410c;
+  --brand-primary-soft: #fff7ed;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+/* 80mm thermal receipt print rules */
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-receipt {
+    width: 72mm;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: #000 !important;
+    background: #fff !important;
+  }
+}

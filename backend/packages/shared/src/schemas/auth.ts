@@ -17,6 +17,18 @@ export const ownerLoginSchema = z.object({
   password: z.string().min(1),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(16, 'Reset token is invalid or missing').max(256),
+  new_password: z
+    .string()
+    .min(8, 'New password must be at least 8 characters')
+    .max(128),
+});
+
 export const registerDeviceSchema = z.object({
   device_name: z.string().trim().min(2).max(80),
   device_type: z.enum([DeviceType.COUNTER_TABLET, DeviceType.KDS_SCREEN]),
@@ -55,6 +67,8 @@ export const updateStaffSchema = z.object({
 
 export type OwnerRegisterInput = z.infer<typeof ownerRegisterSchema>;
 export type OwnerLoginInput = z.infer<typeof ownerLoginSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type RegisterDeviceInput = z.infer<typeof registerDeviceSchema>;
 export type StaffPinSwitchInput = z.infer<typeof staffPinSwitchSchema>;
 export type ManagerVerifyPinInput = z.infer<typeof managerVerifyPinSchema>;

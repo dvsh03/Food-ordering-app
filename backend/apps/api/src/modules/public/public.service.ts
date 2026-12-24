@@ -7,16 +7,24 @@ import { evaluateStoreAvailability } from '../../utils/store-status.js';
 
 const STALE_SESSION_THRESHOLD_MS = 45 * 60 * 1000; // 45 minutes
 
-export async function resolvePublicRestaurant(slug?: string) {
-  const restaurant = slug
+export async function resolvePublicRestaurant(
+  slug?: string,
+  restaurantId?: string
+) {
+  const restaurant = restaurantId
     ? await prisma.restaurant.findUnique({
-        where: { slug },
+        where: { id: restaurantId },
         include: { operating_hours: true },
       })
-    : await prisma.restaurant.findFirst({
-        orderBy: { created_at: 'asc' },
-        include: { operating_hours: true },
-      });
+    : slug
+      ? await prisma.restaurant.findUnique({
+          where: { slug },
+          include: { operating_hours: true },
+        })
+      : await prisma.restaurant.findFirst({
+          orderBy: { created_at: 'asc' },
+          include: { operating_hours: true },
+        });
 
   if (!restaurant) {
     throw new AppError(404, ApiErrorCode.NOT_FOUND, 'Restaurant not found.');
@@ -25,8 +33,8 @@ export async function resolvePublicRestaurant(slug?: string) {
   return restaurant;
 }
 
-export async function getPublicBootstrap(slug?: string) {
-  const restaurant = await resolvePublicRestaurant(slug);
+export async function getPublicBootstrap(slug?: string, restaurantId?: string) {
+  const restaurant = await resolvePublicRestaurant(slug, restaurantId);
   const availability = evaluateStoreAvailability(
     restaurant,
     restaurant.operating_hours
@@ -135,8 +143,8 @@ export async function getPublicTableInfo(qrToken: string) {
   };
 }
 
-export async function getPublicMenu(slug?: string) {
-  const restaurant = await resolvePublicRestaurant(slug);
+export async function getPublicMenu(slug?: string, restaurantId?: string) {
+  const restaurant = await resolvePublicRestaurant(slug, restaurantId);
   const availability = evaluateStoreAvailability(
     restaurant,
     restaurant.operating_hours

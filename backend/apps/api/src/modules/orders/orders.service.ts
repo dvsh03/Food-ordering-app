@@ -473,6 +473,21 @@ export async function placeOrder(
     await tx.$queryRaw`
       SELECT id FROM restaurants WHERE id = ${restaurantId} FOR UPDATE
     `;
+
+    // Re-check attempt_id AFTER acquiring row lock so parallel duplicate requests never fail P2002
+    const postLockExisting = await tx.order.findUnique({
+      where: { attempt_id: input.attempt_id },
+      include: { items: { include: { modifiers: true } } },
+    });
+    if (postLockExisting) {
+      return {
+        order: postLockExisting,
+        guest_session_token: undefined,
+        idempotent_replay: true,
+        emitEvent: null as null | 'APPROVAL' | 'KDS',
+      };
+    }
+
     const now = new Date();
     const { businessDate } = getZonedClock(restaurant.timezone, now);
     const todayOrderCount = await tx.order.count({

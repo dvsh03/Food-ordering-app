@@ -1,15 +1,14 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../../src/app.js';
-import { prisma } from '../../src/config/prisma.js';
 
 const RUN_INTEGRATION = process.env.RUN_INTEGRATION_TESTS === 'true';
 
 describe.skipIf(!RUN_INTEGRATION)(
   'API Security, Idempotency & Concurrency Integration Tests',
   () => {
-    const app = createApp();
+    let app: ReturnType<typeof import('../../src/app.js').createApp>;
+    let prisma: typeof import('../../src/config/prisma.js').prisma;
     let ownerToken = '';
     let waiterToken = '';
     let restaurantId = '';
@@ -18,6 +17,12 @@ describe.skipIf(!RUN_INTEGRATION)(
     let regularItemId = '';
 
     beforeAll(async () => {
+      const [{ createApp }, { prisma: prismaClient }] = await Promise.all([
+        import('../../src/app.js'),
+        import('../../src/config/prisma.js'),
+      ]);
+      app = createApp();
+      prisma = prismaClient;
       const restaurant = await prisma.restaurant.findUniqueOrThrow({
         where: { slug: 'spice-garden-bistro' },
       });

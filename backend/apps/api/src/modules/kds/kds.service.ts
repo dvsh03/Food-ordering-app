@@ -171,6 +171,7 @@ export async function getKdsTickets(restaurantId: string, stationId?: string) {
   ]);
 
   return {
+    restaurant_id: restaurantId,
     stations,
     active_tickets: activeOrders.map((o) => formatKdsTicket(o, stationId)),
     completed_tickets: completedOrders.map((o) => formatKdsTicket(o, stationId)),

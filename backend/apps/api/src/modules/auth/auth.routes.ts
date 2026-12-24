@@ -1,8 +1,10 @@
 import {
+  forgotPasswordSchema,
   managerVerifyPinSchema,
   ownerLoginSchema,
   ownerRegisterSchema,
   registerDeviceSchema,
+  resetPasswordSchema,
   staffPinSwitchSchema,
 } from '@food-platform/shared';
 import { Router } from 'express';
@@ -20,6 +22,8 @@ import {
   loginOwnerOrManager,
   registerOwner,
   registerStoreDevice,
+  requestPasswordReset,
+  resetPasswordWithToken,
   revokeStoreDevice,
   switchStaffByPin,
   verifyManagerOverridePin,
@@ -41,6 +45,24 @@ authRouter.post(
   asyncHandler(async (req, res) => {
     const input = ownerLoginSchema.parse(req.body);
     const result = await loginOwnerOrManager(input);
+    res.status(200).json(result);
+  })
+);
+
+authRouter.post(
+  '/owner/forgot-password',
+  asyncHandler(async (req, res) => {
+    const input = forgotPasswordSchema.parse(req.body);
+    const result = await requestPasswordReset(input);
+    res.status(200).json(result);
+  })
+);
+
+authRouter.post(
+  '/owner/reset-password',
+  asyncHandler(async (req, res) => {
+    const input = resetPasswordSchema.parse(req.body);
+    const result = await resetPasswordWithToken(input);
     res.status(200).json(result);
   })
 );

@@ -77,7 +77,7 @@ export function calculateTax(
       const isLast = i === slab.components.length - 1;
       const compAmount = isLast
         ? totalTaxMinor - allocated
-        : Math.round((totalTaxMinor * comp.rateBps) / slab.totalRateBps);
+        : Math.floor((totalTaxMinor * comp.rateBps) / slab.totalRateBps);
 
       allocated += compAmount;
       components.push({

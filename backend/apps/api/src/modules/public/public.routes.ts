@@ -17,7 +17,11 @@ publicRouter.get(
       typeof req.query.restaurant_slug === 'string'
         ? req.query.restaurant_slug
         : undefined;
-    const data = await getPublicBootstrap(slug);
+    const restaurantId =
+      typeof req.query.restaurant_id === 'string'
+        ? req.query.restaurant_id
+        : undefined;
+    const data = await getPublicBootstrap(slug, restaurantId);
     res.status(200).json(data);
   })
 );
@@ -37,7 +41,11 @@ publicRouter.get(
       typeof req.query.restaurant_slug === 'string'
         ? req.query.restaurant_slug
         : undefined;
-    const data = await getPublicMenu(slug);
+    const restaurantId =
+      typeof req.query.restaurant_id === 'string'
+        ? req.query.restaurant_id
+        : undefined;
+    const data = await getPublicMenu(slug, restaurantId);
     res.status(200).json(data);
   })
 );
