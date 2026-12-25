@@ -31,12 +31,15 @@ A Render blueprint is provided at `backend/render.yaml`:
 
 ## 3. Web App (`backend/apps/web` on Vercel)
 
-1. Import the GitHub repository into **Vercel**.
-2. Set **Root Directory** to `backend/apps/web` (or `backend` with `--workspace=apps/web`; setting `backend` allows workspace resolution of `@food-platform/shared` seamlessly, with Build Command `npm run build:shared && npm --workspace=apps/web run build` and Output Directory `apps/web/.next`).
-3. Set Environment Variables:
+1. Import the GitHub repository into **Vercel** (`Next.js` framework preset).
+2. Set **Root Directory** to `backend/apps/web` and ensure **Include source files outside of the Root Directory in the Build Step** is **enabled** (so `@food-platform/shared` at `backend/packages/shared` is accessible).
+3. Override **Install Command** & **Build Command** (leave **Output Directory** as default `.next`):
+   - **Install Command:** `cd ../.. && npm install --include=dev`
+   - **Build Command:** `cd ../.. && npm run build:shared && npm --workspace=apps/web run build`
+4. Set Environment Variables:
    - `NEXT_PUBLIC_API_URL=https://<your-api-domain>`
    - `NEXT_PUBLIC_SOCKET_URL=https://<your-api-domain>`
-4. Deploy and open `/admin/tables` on the live domain to download printable Table QR stickers (`t1k9p2m7x4a1` .. `t6s8l1v5w7r6`) and the Takeaway QR poster.
+5. Deploy, copy your `https://<your-web>.vercel.app` URL into `CORS_ORIGIN` on Render, then open `/admin/tables` on the live domain to download printable Table QR stickers and the Takeaway QR poster.
 
 ## 4. Mobile App (`backend/apps/mobile` via Expo EAS Android `.apk`)
 
